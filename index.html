@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>コマ撮りスタジオ - ストップモーションGIF作成</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバー（タイムライン用） */
+        .timeline-scroll::-webkit-scrollbar {
+            height: 8px;
+        }
+        .timeline-scroll::-webkit-scrollbar-track {
+            background: #18181b;
+            border-radius: 4px;
+        }
+        .timeline-scroll::-webkit-scrollbar-thumb {
+            background: #3f3f46;
+            border-radius: 4px;
+        }
+        .timeline-scroll::-webkit-scrollbar-thumb:hover {
+            background: #52525b;
+        }
+        /* シャッターフラッシュアニメーション */
+        @keyframes flash {
+            0% { opacity: 0.85; }
+            100% { opacity: 0; }
+        }
+        .animate-flash {
+            animation: flash 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans min-h-screen flex flex-col select-none overflow-x-hidden">
+
+    <!-- ヘッダー -->
+    <header class="bg-zinc-900/90 backdrop-blur border-b border-zinc-800 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+            <!-- ロゴ -->
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center shadow-lg shadow-rose-500/20">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/>
+                    </svg>
+                </div>
+                <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">コマ撮りスタジオ</h1>
+            </div>
+
+            <!-- 右側アクション -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- 解像度設定 -->
+                <div class="flex items-center gap-1.5 bg-zinc-800/80 px-2.5 py-1.5 rounded-lg border border-zinc-700/60">
+                    <label for="resolutionSelect" class="text-xs text-zinc-400 hidden sm:inline">横幅:</label>
+                    <select id="resolutionSelect" class="bg-transparent text-xs sm:text-sm font-medium text-zinc-200 focus:outline-none cursor-pointer">
+                        <option value="320" class="bg-zinc-900">320px (軽量)</option>
+                        <option value="480" class="bg-zinc-900" selected>480px (標準)</option>
+                        <option value="640" class="bg-zinc-900">640px (高画質)</option>
+                    </select>
+                </div>
+
+                <!-- GIF書き出しボタン -->
+                <button id="exportGifBtn" disabled
+                    class="flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:bg-zinc-800 disabled:text-zinc-500 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold transition-all shadow-lg shadow-rose-600/20 disabled:shadow-none cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span>GIF保存</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-4 py-3 sm:py-4 flex flex-col gap-3 sm:gap-4">
+
+        <!-- モード切替タブ & ステータス -->
+        <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+                <button id="modeCameraBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-zinc-800 text-white shadow transition-all cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                    </svg>
+                    撮影モード
+                </button>
+                <button id="modePreviewBtn" class="px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    プレビュー
+                </button>
+            </div>
+
+            <div class="text-xs text-zinc-400 hidden sm:flex items-center gap-2">
+                <kbd class="px-2 py-0.5 bg-zinc-800 border border-zinc-700 rounded text-zinc-300 font-mono">Space</kbd>
+                <span>キーでシャッター / 再生切替</span>
+            </div>
+        </div>
+
+        <!-- ビューポートエリア（カメラ / プレビュー） -->
+        <div class="relative w-full bg-zinc-900 rounded-2xl border border-zinc-800 overflow-hidden shadow-2xl flex items-center justify-center aspect-video max-h-[55vh]">
+
+            <!-- カメラビュー -->
+            <div id="cameraView" class="relative w-full h-full flex items-center justify-center bg-black">
+                <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-contain"></video>
+
+                <!-- オニオンスキン（直前のコマを半透明で重ねる） -->
+                <img id="onionSkinImg" alt="オニオンスキン" class="hidden absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-75" style="opacity: 0.4;">
+
+                <!-- オニオンスキン表示中バッジ -->
+                <div id="onionBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur border border-white/10 text-[11px] font-medium text-amber-300 flex items-center gap-1.5 pointer-events-none">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    オニオンスキン表示中 (<span id="onionBadgeVal">40</span>%)
+                </div>
+
+                <!-- シャッターフラッシュ用オーバーレイ -->
+                <div id="shutterFlash" class="hidden absolute inset-0 bg-white pointer-events-none z-20"></div>
+
+                <!-- カメラ未接続 / エラー時の案内オーバーレイ -->
+                <div id="cameraFallback" class="absolute inset-0 bg-zinc-900/95 flex flex-col items-center justify-center p-6 text-center z-10">
+                    <div class="w-14 h-14 rounded-2xl bg-zinc-800 flex items-center justify-center mb-3 text-zinc-400">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                    <p id="cameraFallbackMsg" class="text-sm sm:text-base font-medium text-zinc-200 mb-1">カメラを準備しています...</p>
+                    <p class="text-xs text-zinc-400 max-w-md mb-4">カメラへのアクセスを許可すると撮影できます。カメラがない場合でも、下のボタンから手持ちの画像を追加してコマ撮りGIFを作れます。</p>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <button id="retryCameraBtn" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs sm:text-sm font-medium border border-zinc-700 transition cursor-pointer">
+                            カメラを起動
+                        </button>
+                        <button id="fallbackUploadBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-medium transition cursor-pointer">
+                            画像を追加する
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- プレビュービュー -->
+            <div id="previewView" class="hidden relative w-full h-full flex items-center justify-center bg-black">
+                <img id="previewImg" alt="プレビュー" class="w-full h-full object-contain hidden">
+                <div id="previewEmpty" class="text-center p-6">
+                    <p class="text-zinc-400 text-sm">まだコマがありません。撮影または画像を追加してください。</p>
+                </div>
+                <!-- プレビュー情報バッジ -->
+                <div id="previewBadge" class="hidden absolute top-3 left-3 px-3 py-1 rounded-full bg-black/60 backdrop-blur border border-white/10 text-xs font-mono text-zinc-200">
+                    FRAME <span id="previewFrameNum">1</span> / <span id="previewTotalNum">1</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- コントロールバー -->
+        <div class="bg-zinc-900 rounded-2xl border border-zinc-800 p-3 sm:p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+
+            <!-- 左：カメラ切替 & 画像追加 -->
+            <div class="flex items-center gap-2 w-full md:w-auto justify-center md:justify-start">
+                <button id="switchCameraBtn" title="カメラ切替（外/内）"
+                    class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-medium border border-zinc-700/60 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span>カメラ切替</span>
+                </button>
+
+                <button id="uploadImgBtn" title="画像ファイルからコマを追加"
+                    class="flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs sm:text-sm font-medium border border-zinc-700/60 transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    <span>画像を追加</span>
+                </button>
+                <input type="file" id="imageFileInput" accept="image/*" multiple class="hidden">
+            </div>
+
+            <!-- 中央：シャッターボタン / 再生ボタン -->
+            <div class="flex items-center justify-center">
+                <!-- 撮影モード用シャッターボタン -->
+                <button id="shutterBtn" title="1コマ撮影 (Space)"
+                    class="group relative w-16 h-16 rounded-full bg-zinc-800 border-4 border-zinc-300 flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-lg cursor-pointer">
+                    <span class="w-12 h-12 rounded-full bg-rose-500 group-hover:bg-rose-400 transition-colors"></span>
+                </button>
+
+                <!-- プレビューモード用再生/一時停止ボタン -->
+                <button id="playPauseBtn" title="再生 / 一時停止 (Space)"
+                    class="hidden w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 active:scale-95 text-white flex items-center justify-center transition-all shadow-lg shadow-rose-600/30 cursor-pointer">
+                    <svg id="playIcon" class="w-8 h-8 ml-1" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M8 5v14l11-7z"/>
+                    </svg>
+                    <svg id="pauseIcon" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 右：オニオンスキン設定 -->
+            <div class="flex items-center gap-3 w-full md:w-auto justify-center md:justify-end bg-zinc-950/60 px-3.5 py-2 rounded-xl border border-zinc-800/80">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" id="onionToggle" checked class="sr-only peer">
+                    <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-amber-500"></div>
+                    <span class="text-xs font-medium text-zinc-200 whitespace-nowrap">オニオンスキン</span>
+                </label>
+                <div class="flex items-center gap-2">
+                    <input type="range" id="onionOpacity" min="0" max="100" value="40"
+                        class="w-20 sm:w-24 accent-amber-500 cursor-pointer">
+                    <span id="onionOpacityVal" class="text-xs font-mono text-zinc-400 w-8 text-right">40%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- タイムライン & FPS設定パネル -->
+        <section class="bg-zinc-900 rounded-2xl border border-zinc-800 p-3 sm:p-4 flex flex-col gap-3">
+            <!-- 上部バー：FPS設定 & コマ数 & 全削除 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs sm:text-sm font-semibold text-zinc-200">タイムライン</span>
+                        <span id="frameCountBadge" class="px-2 py-0.5 rounded-full bg-zinc-800 text-xs font-mono text-zinc-300">0 コマ</span>
+                    </div>
+
+                    <div class="h-4 w-px bg-zinc-800 hidden sm:block"></div>
+
+                    <!-- FPSスライダー -->
+                    <div class="flex items-center gap-2 bg-zinc-950/60 px-3 py-1.5 rounded-xl border border-zinc-800">
+                        <label for="fpsSlider" class="text-xs font-medium text-zinc-400">速度:</label>
+                        <input type="range" id="fpsSlider" min="1" max="24" value="6" class="w-24 sm:w-32 accent-rose-500 cursor-pointer">
+                        <span class="text-xs sm:text-sm font-mono font-bold text-rose-400 w-14 text-right"><span id="fpsValue">6</span> FPS</span>
+                    </div>
+                </div>
+
+                <!-- 全削除ボタン -->
+                <button id="clearAllBtn" disabled
+                    class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 disabled:opacity-40 disabled:pointer-events-none transition cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                    すべて削除
+                </button>
+            </div>
+
+            <!-- サムネイル一覧（横スクロール） -->
+            <div id="timelineContainer" class="timeline-scroll flex items-center gap-2.5 overflow-x-auto pb-2 min-h-[124px]">
+                <div id="timelineEmpty" class="w-full py-8 text-center text-xs sm:text-sm text-zinc-500 border border-dashed border-zinc-800 rounded-xl">
+                    シャッターボタンを押すか、「画像を追加」からコマを撮影・登録してください
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 全削除確認モーダル -->
+    <div id="confirmClearModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 class="text-base font-bold text-white mb-2">すべてのコマを削除しますか？</h3>
+            <p class="text-xs sm:text-sm text-zinc-400 mb-5">撮影したすべてのフレームが削除されます。この操作は元に戻せません。</p>
+            <div class="flex items-center justify-end gap-2">
+                <button id="cancelClearBtn" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-sm font-medium transition cursor-pointer">キャンセル</button>
+                <button id="confirmClearBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium transition cursor-pointer">削除する</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GIF生成・ダウンロードモーダル -->
+    <div id="gifModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col gap-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">アニメーションGIF書き出し</h3>
+                <button id="closeGifModalBtn" class="text-zinc-400 hover:text-white p-1 rounded-lg hover:bg-zinc-800 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 生成中プログレス -->
+            <div id="gifProgressArea" class="py-6 flex flex-col items-center gap-3">
+                <div class="w-10 h-10 border-4 border-zinc-700 border-t-rose-500 rounded-full animate-spin"></div>
+                <p id="gifProgressText" class="text-sm text-zinc-300 font-medium">GIFを生成中... 0%</p>
+                <div class="w-full bg-zinc-800 rounded-full h-2 overflow-hidden">
+                    <div id="gifProgressBar" class="bg-rose-500 h-full transition-all duration-150" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 完成エリア -->
+            <div id="gifResultArea" class="hidden flex flex-col items-center gap-4">
+                <div class="w-full bg-black rounded-xl overflow-hidden border border-zinc-800 flex items-center justify-center max-h-64">
+                    <img id="gifResultImg" alt="生成されたGIF" class="max-w-full max-h-64 object-contain">
+                </div>
+                <div class="w-full flex items-center justify-between text-xs text-zinc-400 px-1">
+                    <span id="gifInfoDim">サイズ: -</span>
+                    <span id="gifInfoSize">ファイル容量: -</span>
+                </div>
+                <a id="gifDownloadLink" download="stopmotion.gif"
+                    class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold text-center flex items-center justify-center gap-2 transition shadow-lg shadow-rose-600/20">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    GIFをダウンロード
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-zinc-100 text-xs sm:text-sm font-medium shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+        通知メッセージ
+    </div>
+
+    <!-- 作業用非表示キャンバス -->
+    <canvas id="captureCanvas" class="hidden"></canvas>
+
+    <script>
+        /**
+         * =========================================================================
+         * 純JavaScript製 GIF89a エンコーダ（外部Worker不要・CORS安全）
+         * 8x8x4 (256色) パレット + Floyd-Steinberg誤差拡散ディザリング + LZW圧縮
+         * =========================================================================
+         */
+        class PureGifEncoder {
+            constructor(width, height) {
+                this.width = width;
+                this.height = height;
+                this.bytes = [];
+                this.palette = this._create332Palette();
+            }
+
+            // 8x8x4 = 256色 (R:3bit, G:3bit, B:2bit) のグローバルカラーテーブルを生成
+            _create332Palette() {
+                const pal = new Uint8Array(256 * 3);
+                let idx = 0;
+                for (let r = 0; r < 8; r++) {
+                    for (let g = 0; g < 8; g++) {
+                        for (let b = 0; b < 4; b++) {
+                            pal[idx++] = Math.round((r * 255) / 7);
+                            pal[idx++] = Math.round((g * 255) / 7);
+                            pal[idx++] = Math.round((b * 255) / 3);
+                        }
+                    }
+                }
+                return pal;
+            }
+
+            _writeByte(b) {
+                this.bytes.push(b & 0xFF);
+            }
+
+            _writeShort(v) {
+                this.bytes.push(v & 0xFF);
+                this.bytes.push((v >> 8) & 0xFF);
+            }
+
+            _writeString(str) {
+                for (let i = 0; i < str.length; i++) {
+                    this.bytes.push(str.charCodeAt(i));
+                }
+            }
+
+            // GIFヘッダーと無限ループ設定を書き込む
+            start() {
+                this.bytes = [];
+                // Header: GIF89a
+                this._writeString('GIF89a');
+                // Logical Screen Descriptor
+                this._writeShort(this.width);
+                this._writeShort(this.height);
+                // Global Color Table Flag (1), Color Res (7), Sort (0), Size of GCT (7 -> 256 colors)
+                this._writeByte(0xF7);
+                this._writeByte(0); // Background Color Index
+                this._writeByte(0); // Pixel Aspect Ratio
+
+                // Global Color Table (256 * 3 bytes)
+                for (let i = 0; i < this.palette.length; i++) {
+                    this._writeByte(this.palette[i]);
+                }
+
+                // Netscape 2.0 Application Extension (無限ループ)
+                this._writeByte(0x21); // Extension Introducer
+                this._writeByte(0xFF); // Application Extension Label
+                this._writeByte(0x0B); // Block Size
+                this._writeString('NETSCAPE2.0');
+                this._writeByte(0x03); // Sub-block size
+                this._writeByte(0x01); // Loop sub-block ID
+                this._writeShort(0);   // Loop count (0 = infinite)
+                this._writeByte(0x00); // Block Terminator
+            }
+
+            // RGBA ImageData を 256色インデックス配列に変換（Floyd-Steinbergディザリング）
+            _quantizeWithDithering(rgba) {
+                const w = this.width;
+                const h = this.height;
+                const len = w * h;
+                // 誤差計算用にFloat32バッファへコピー
+                const buf = new Float32Array(len * 3);
+                for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+                    buf[j]     = rgba[i];
+                    buf[j + 1] = rgba[i + 1];
+                    buf[j + 2] = rgba[i + 2];
+                }
+
+                const indices = new Uint8Array(len);
+                const pal = this.palette;
+
+                for (let y = 0; y < h; y++) {
+                    for (let x = 0; x < w; x++) {
+                        const pos = y * w + x;
+                        const p3 = pos * 3;
+                        const oldR = Math.max(0, Math.min(255, buf[p3]));
+                        const oldG = Math.max(0, Math.min(255, buf[p3 + 1]));
+                        const oldB = Math.max(0, Math.min(255, buf[p3 + 2]));
+
+                        // 3-3-2 bit 量子化
+                        const qr = Math.round((oldR * 7) / 255);
+                        const qg = Math.round((oldG * 7) / 255);
+                        const qb = Math.round((oldB * 3) / 255);
+                        const colorIdx = (qr << 5) | (qg << 2) | qb;
+                        indices[pos] = colorIdx;
+
+                        const newR = pal[colorIdx * 3];
+                        const newG = pal[colorIdx * 3 + 1];
+                        const newB = pal[colorIdx * 3 + 2];
+
+                        const errR = oldR - newR;
+                        const errG = oldG - newG;
+                        const errB = oldB - newB;
+
+                        // Floyd-Steinberg 誤差拡散
+                        if (x + 1 < w) {
+                            const n = p3 + 3;
+                            buf[n]     += errR * 0.4375; // 7/16
+                            buf[n + 1] += errG * 0.4375;
+                            buf[n + 2] += errB * 0.4375;
+                        }
+                        if (y + 1 < h) {
+                            if (x > 0) {
+                                const n = ((y + 1) * w + (x - 1)) * 3;
+                                buf[n]     += errR * 0.1875; // 3/16
+                                buf[n + 1] += errG * 0.1875;
+                                buf[n + 2] += errB * 0.1875;
+                            }
+                            const nDown = ((y + 1) * w + x) * 3;
+                            buf[nDown]     += errR * 0.3125; // 5/16
+                            buf[nDown + 1] += errG * 0.3125;
+                            buf[nDown + 2] += errB * 0.3125;
+
+                            if (x + 1 < w) {
+                                const n = ((y + 1) * w + (x + 1)) * 3;
+                                buf[n]     += errR * 0.0625; // 1/16
+                                buf[n + 1] += errG * 0.0625;
+                                buf[n + 2] += errB * 0.0625;
+                            }
+                        }
+                    }
+                }
+                return indices;
+            }
+
+            // 1フレームを追加 (delayCs: 1/100秒単位の遅延時間)
+            addFrame(rgbaData, delayCs) {
+                const indices = this._quantizeWithDithering(rgbaData);
+
+                // Graphic Control Extension
+                this._writeByte(0x21); // Extension Introducer
+                this._writeByte(0xF9); // Graphic Control Label
+                this._writeByte(0x04); // Block Size
+                this._writeByte(0x00); // Packed (No disposal, no transparency)
+                this._writeShort(Math.max(2, Math.round(delayCs))); // Delay Time (1/100s)
+                this._writeByte(0x00); // Transparent Color Index
+                this._writeByte(0x00); // Block Terminator
+
+                // Image Descriptor
+                this._writeByte(0x2C); // Image Separator
+                this._writeShort(0);   // Left
+                this._writeShort(0);   // Top
+                this._writeShort(this.width);
+                this._writeShort(this.height);
+                this._writeByte(0x00); // Packed (No local color table, not interlaced)
+
+                // LZW Compressed Image Data
+                this._encodeLZW(indices);
+            }
+
+            // LZW圧縮（8-bit最小コード長）
+            _encodeLZW(indices) {
+                const minCodeSize = 8;
+                const clearCode = 256;
+                const eoiCode = 257;
+
+                this._writeByte(minCodeSize);
+
+                let codeSize = minCodeSize + 1;
+                let nextCode = eoiCode + 1;
+                let dict = new Map();
+
+                let bitBuffer = 0;
+                let bitCount = 0;
+                const subBlock = [];
+
+                const flushSubBlock = () => {
+                    if (subBlock.length > 0) {
+                        this._writeByte(subBlock.length);
+                        for (let i = 0; i < subBlock.length; i++) {
+                            this._writeByte(subBlock[i]);
+                        }
+                        subBlock.length = 0;
+                    }
+                };
+
+                const emitCode = (code) => {
+                    bitBuffer |= (code << bitCount);
+                    bitCount += codeSize;
+                    while (bitCount >= 8) {
+                        subBlock.push(bitBuffer & 0xFF);
+                        bitBuffer >>= 8;
+                        bitCount -= 8;
+                        if (subBlock.length === 255) {
+                            flushSubBlock();
+                        }
+                    }
+                };
+
+                // 最初にClear Codeを出力
+                emitCode(clearCode);
+
+                let prefix = indices[0];
+                for (let i = 1; i < indices.length; i++) {
+                    const k = indices[i];
+                    const key = (prefix << 8) | k;
+                    const found = dict.get(key);
+                    if (found !== undefined) {
+                        prefix = found;
+                    } else {
+                        emitCode(prefix);
+                        if (nextCode < 4096) {
+                            dict.set(key, nextCode++);
+                            if (nextCode > (1 << codeSize) && codeSize < 12) {
+                                codeSize++;
+                            }
+                        } else {
+                            // 辞書が満杯になったらリセット
+                            emitCode(clearCode);
+                            dict.clear();
+                            codeSize = minCodeSize + 1;
+                            nextCode = eoiCode + 1;
+                        }
+                        prefix = k;
+                    }
+                }
+
+                emitCode(prefix);
+                emitCode(eoiCode);
+
+                if (bitCount > 0) {
+                    subBlock.push(bitBuffer & 0xFF);
+                }
+                flushSubBlock();
+                this._writeByte(0x00); // Block Terminator
+            }
+
+            // GIFの終端を書き込んでBlobを返す
+            finish() {
+                this._writeByte(0x3B); // GIF Trailer
+                return new Blob([new Uint8Array(this.bytes)], { type: 'image/gif' });
+            }
+        }
+
+        /**
+         * =========================================================================
+         * アプリケーション本体ロジック
+         * =========================================================================
+         */
+        (() => {
+            // アプリ状態
+            const state = {
+                frames: [],          // { id: string, dataUrl: string, width: number, height: number }[]
+                mode: 'camera',      // 'camera' | 'preview'
+                fps: 6,
+                targetWidth: 480,
+                onionEnabled: true,
+                onionOpacity: 40,
+                facingMode: 'environment', // 'environment' (外) | 'user' (内)
+                stream: null,
+                isPlaying: false,
+                previewIndex: 0,
+                previewTimer: null,
+                gifObjectUrl: null
+            };
+
+            // DOM要素の取得
+            const els = {
+                resolutionSelect: document.getElementById('resolutionSelect'),
+                exportGifBtn: document.getElementById('exportGifBtn'),
+                modeCameraBtn: document.getElementById('modeCameraBtn'),
+                modePreviewBtn: document.getElementById('modePreviewBtn'),
+                cameraView: document.getElementById('cameraView'),
+                cameraVideo: document.getElementById('cameraVideo'),
+                onionSkinImg: document.getElementById('onionSkinImg'),
+                onionBadge: document.getElementById('onionBadge'),
+                onionBadgeVal: document.getElementById('onionBadgeVal'),
+                shutterFlash: document.getElementById('shutterFlash'),
+                cameraFallback: document.getElementById('cameraFallback'),
+                cameraFallbackMsg: document.getElementById('cameraFallbackMsg'),
+                retryCameraBtn: document.getElementById('retryCameraBtn'),
+                fallbackUploadBtn: document.getElementById('fallbackUploadBtn'),
+                previewView: document.getElementById('previewView'),
+                previewImg: document.getElementById('previewImg'),
+                previewEmpty: document.getElementById('previewEmpty'),
+                previewBadge: document.getElementById('previewBadge'),
+                previewFrameNum: document.getElementById('previewFrameNum'),
+                previewTotalNum: document.getElementById('previewTotalNum'),
+                switchCameraBtn: document.getElementById('switchCameraBtn'),
+                uploadImgBtn: document.getElementById('uploadImgBtn'),
+                imageFileInput: document.getElementById('imageFileInput'),
+                shutterBtn: document.getElementById('shutterBtn'),
+                playPauseBtn: document.getElementById('playPauseBtn'),
+                playIcon: document.getElementById('playIcon'),
+                pauseIcon: document.getElementById('pauseIcon'),
+                onionToggle: document.getElementById('onionToggle'),
+                onionOpacity: document.getElementById('onionOpacity'),
+                onionOpacityVal: document.getElementById('onionOpacityVal'),
+                frameCountBadge: document.getElementById('frameCountBadge'),
+                fpsSlider: document.getElementById('fpsSlider'),
+                fpsValue: document.getElementById('fpsValue'),
+                clearAllBtn: document.getElementById('clearAllBtn'),
+                timelineContainer: document.getElementById('timelineContainer'),
+                timelineEmpty: document.getElementById('timelineEmpty'),
+                confirmClearModal: document.getElementById('confirmClearModal'),
+                cancelClearBtn: document.getElementById('cancelClearBtn'),
+                confirmClearBtn: document.getElementById('confirmClearBtn'),
+                gifModal: document.getElementById('gifModal'),
+                closeGifModalBtn: document.getElementById('closeGifModalBtn'),
+                gifProgressArea: document.getElementById('gifProgressArea'),
+                gifProgressText: document.getElementById('gifProgressText'),
+                gifProgressBar: document.getElementById('gifProgressBar'),
+                gifResultArea: document.getElementById('gifResultArea'),
+                gifResultImg: document.getElementById('gifResultImg'),
+                gifInfoDim: document.getElementById('gifInfoDim'),
+                gifInfoSize: document.getElementById('gifInfoSize'),
+                gifDownloadLink: document.getElementById('gifDownloadLink'),
+                toast: document.getElementById('toast'),
+                captureCanvas: document.getElementById('captureCanvas')
+            };
+
+            // トースト通知
+            let toastTimer = null;
+            function showToast(msg) {
+                els.toast.textContent = msg;
+                els.toast.classList.remove('opacity-0');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    els.toast.classList.add('opacity-0');
+                }, 2200);
+            }
+
+            // カメラ起動
+            async function startCamera() {
+                stopCamera();
+                els.cameraFallback.classList.remove('hidden');
+                els.cameraFallbackMsg.textContent = 'カメラを起動しています...';
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    els.cameraFallbackMsg.textContent = 'このブラウザではカメラ機能を利用できません';
+                    return;
+                }
+
+                try {
+                    const constraints = {
+                        video: {
+                            facingMode: { ideal: state.facingMode },
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 }
+                        },
+                        audio: false
+                    };
+                    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                    state.stream = stream;
+                    els.cameraVideo.srcObject = stream;
+                    await els.cameraVideo.play();
+                    els.cameraFallback.classList.add('hidden');
+                } catch (err) {
+                    console.warn('Camera access failed:', err);
+                    els.cameraFallbackMsg.textContent = 'カメラにアクセスできませんでした（権限拒否またはカメラ未接続）';
+                }
+            }
+
+            // カメラ停止
+            function stopCamera() {
+                if (state.stream) {
+                    state.stream.getTracks().forEach(t => t.stop());
+                    state.stream = null;
+                }
+                els.cameraVideo.srcObject = null;
+            }
+
+            // カメラ映像から1コマ撮影
+            function captureFromCamera() {
+                if (!state.stream || els.cameraVideo.readyState < 2) {
+                    showToast('カメラが起動していません。「画像を追加」も利用できます。');
+                    return;
+                }
+
+                const video = els.cameraVideo;
+                const vw = video.videoWidth;
+                const vh = video.videoHeight;
+                if (!vw || !vh) return;
+
+                const targetW = state.targetWidth;
+                const targetH = Math.round((vh / vw) * targetW);
+
+                const canvas = els.captureCanvas;
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0, targetW, targetH);
+
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                addFrame(dataUrl, targetW, targetH);
+
+                // シャッターフラッシュ演出
+                els.shutterFlash.classList.remove('hidden', 'animate-flash');
+                void els.shutterFlash.offsetWidth; // リフロー
+                els.shutterFlash.classList.add('animate-flash');
+                setTimeout(() => els.shutterFlash.classList.add('hidden'), 260);
+            }
+
+            // 画像ファイルからコマを追加
+            async function handleImageUpload(files) {
+                if (!files || files.length === 0) return;
+                let addedCount = 0;
+
+                for (const file of files) {
+                    if (!file.type.startsWith('image/')) continue;
+                    try {
+                        const img = await loadImageFromFile(file);
+                        const targetW = state.targetWidth;
+                        const targetH = Math.round((img.height / img.width) * targetW);
+
+                        const canvas = els.captureCanvas;
+                        canvas.width = targetW;
+                        canvas.height = targetH;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                        addFrame(dataUrl, targetW, targetH);
+                        addedCount++;
+                    } catch (e) {
+                        console.error('Image load error:', e);
+                    }
+                }
+
+                if (addedCount > 0) {
+                    showToast(`${addedCount}枚の画像を追加しました`);
+                }
+                els.imageFileInput.value = '';
+            }
+
+            function loadImageFromFile(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        const img = new Image();
+                        img.onload = () => resolve(img);
+                        img.onerror = reject;
+                        img.src = e.target.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // フレーム追加
+            function addFrame(dataUrl, width, height) {
+                state.frames.push({
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+                    dataUrl,
+                    width,
+                    height
+                });
+                updateUI();
+                // タイムラインを右端へスクロール
+                requestAnimationFrame(() => {
+                    els.timelineContainer.scrollLeft = els.timelineContainer.scrollWidth;
+                });
+            }
+
+            // オニオンスキン更新
+            function updateOnionSkin() {
+                const hasFrames = state.frames.length > 0;
+                if (state.onionEnabled && hasFrames && state.mode === 'camera') {
+                    const lastFrame = state.frames[state.frames.length - 1];
+                    els.onionSkinImg.src = lastFrame.dataUrl;
+                    els.onionSkinImg.style.opacity = state.onionOpacity / 100;
+                    els.onionSkinImg.classList.remove('hidden');
+                    els.onionBadge.classList.remove('hidden');
+                    els.onionBadgeVal.textContent = state.onionOpacity;
+                } else {
+                    els.onionSkinImg.classList.add('hidden');
+                    els.onionBadge.classList.add('hidden');
+                }
+            }
+
+            // タイムライン描画
+            function renderTimeline() {
+                const count = state.frames.length;
+                els.frameCountBadge.textContent = `${count} コマ`;
+                els.exportGifBtn.disabled = count === 0;
+                els.clearAllBtn.disabled = count === 0;
+
+                // 既存のサムネイルを削除（empty要素は残す）
+                Array.from(els.timelineContainer.children).forEach(child => {
+                    if (child.id !== 'timelineEmpty') child.remove();
+                });
+
+                if (count === 0) {
+                    els.timelineEmpty.classList.remove('hidden');
+                    return;
+                }
+                els.timelineEmpty.classList.add('hidden');
+
+                state.frames.forEach((frame, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'relative flex-shrink-0 w-32 bg-zinc-950 rounded-xl border border-zinc-800 overflow-hidden flex flex-col group transition hover:border-zinc-600';
+
+                    // サムネイル画像エリア
+                    const imgWrap = document.createElement('div');
+                    imgWrap.className = 'relative w-full h-20 bg-black flex items-center justify-center overflow-hidden';
+
+                    const img = document.createElement('img');
+                    img.src = frame.dataUrl;
+                    img.alt = `コマ ${index + 1}`;
+                    img.className = 'w-full h-full object-contain';
+                    imgWrap.appendChild(img);
+
+                    // フレーム番号バッジ
+                    const numBadge = document.createElement('span');
+                    numBadge.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono font-bold text-white';
+                    numBadge.textContent = `#${index + 1}`;
+                    imgWrap.appendChild(numBadge);
+
+                    card.appendChild(imgWrap);
+
+                    // 操作ボタンバー（左移動・右移動・複製・削除）
+                    const actions = document.createElement('div');
+                    actions.className = 'flex items-center justify-between px-1 py-1 bg-zinc-900 border-t border-zinc-800';
+
+                    const btnBase = 'p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer disabled:opacity-25 disabled:pointer-events-none';
+
+                    // 左へ移動
+                    const leftBtn = document.createElement('button');
+                    leftBtn.className = btnBase;
+                    leftBtn.title = '左へ移動';
+                    leftBtn.disabled = index === 0;
+                    leftBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>';
+                    leftBtn.onclick = () => moveFrame(index, -1);
+
+                    // 右へ移動
+                    const rightBtn = document.createElement('button');
+                    rightBtn.className = btnBase;
+                    rightBtn.title = '右へ移動';
+                    rightBtn.disabled = index === count - 1;
+                    rightBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>';
+                    rightBtn.onclick = () => moveFrame(index, 1);
+
+                    // 複製
+                    const dupBtn = document.createElement('button');
+                    dupBtn.className = btnBase;
+                    dupBtn.title = 'このコマを複製';
+                    dupBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>';
+                    dupBtn.onclick = () => duplicateFrame(index);
+
+                    // 削除
+                    const delBtn = document.createElement('button');
+                    delBtn.className = 'p-1 rounded hover:bg-rose-500/20 text-zinc-400 hover:text-rose-400 transition cursor-pointer';
+                    delBtn.title = '削除';
+                    delBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
+                    delBtn.onclick = () => deleteFrame(index);
+
+                    actions.append(leftBtn, rightBtn, dupBtn, delBtn);
+                    card.appendChild(actions);
+
+                    els.timelineContainer.appendChild(card);
+                });
+            }
+
+            // コマ操作
+            function moveFrame(index, dir) {
+                const target = index + dir;
+                if (target < 0 || target >= state.frames.length) return;
+                const temp = state.frames[index];
+                state.frames[index] = state.frames[target];
+                state.frames[target] = temp;
+                updateUI();
+            }
+
+            function duplicateFrame(index) {
+                const src = state.frames[index];
+                const copy = {
+                    ...src,
+                    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+                };
+                state.frames.splice(index + 1, 0, copy);
+                updateUI();
+                showToast(`コマ #${index + 1} を複製しました`);
+            }
+
+            function deleteFrame(index) {
+                state.frames.splice(index, 1);
+                if (state.previewIndex >= state.frames.length) {
+                    state.previewIndex = Math.max(0, state.frames.length - 1);
+                }
+                updateUI();
+            }
+
+            // モード切替（撮影 / プレビュー）
+            function setMode(newMode) {
+                state.mode = newMode;
+                if (newMode === 'camera') {
+                    stopPreview();
+                    els.cameraView.classList.remove('hidden');
+                    els.previewView.classList.add('hidden');
+                    els.shutterBtn.classList.remove('hidden');
+                    els.playPauseBtn.classList.add('hidden');
+
+                    els.modeCameraBtn.classList.add('bg-zinc-800', 'text-white', 'shadow');
+                    els.modeCameraBtn.classList.remove('text-zinc-400');
+                    els.modePreviewBtn.classList.remove('bg-zinc-800', 'text-white', 'shadow');
+                    els.modePreviewBtn.classList.add('text-zinc-400');
+                } else {
+                    els.cameraView.classList.add('hidden');
+                    els.previewView.classList.remove('hidden');
+                    els.shutterBtn.classList.add('hidden');
+                    els.playPauseBtn.classList.remove('hidden');
+
+                    els.modePreviewBtn.classList.add('bg-zinc-800', 'text-white', 'shadow');
+                    els.modePreviewBtn.classList.remove('text-zinc-400');
+                    els.modeCameraBtn.classList.remove('bg-zinc-800', 'text-white', 'shadow');
+                    els.modeCameraBtn.classList.add('text-zinc-400');
+
+                    renderPreviewFrame();
+                    if (state.frames.length > 0) {
+                        startPreview();
+                    }
+                }
+                updateOnionSkin();
+            }
+
+            // プレビュー再生制御
+            function renderPreviewFrame() {
+                if (state.frames.length === 0) {
+                    els.previewImg.classList.add('hidden');
+                    els.previewBadge.classList.add('hidden');
+                    els.previewEmpty.classList.remove('hidden');
+                    return;
+                }
+                els.previewEmpty.classList.add('hidden');
+                els.previewImg.classList.remove('hidden');
+                els.previewBadge.classList.remove('hidden');
+
+                if (state.previewIndex >= state.frames.length) {
+                    state.previewIndex = 0;
+                }
+                els.previewImg.src = state.frames[state.previewIndex].dataUrl;
+                els.previewFrameNum.textContent = state.previewIndex + 1;
+                els.previewTotalNum.textContent = state.frames.length;
+            }
+
+            function startPreview() {
+                if (state.frames.length === 0) return;
+                stopPreview();
+                state.isPlaying = true;
+                els.playIcon.classList.add('hidden');
+                els.pauseIcon.classList.remove('hidden');
+
+                const intervalMs = Math.round(1000 / state.fps);
+                renderPreviewFrame();
+                state.previewTimer = setInterval(() => {
+                    if (state.frames.length === 0) {
+                        stopPreview();
+                        return;
+                    }
+                    state.previewIndex = (state.previewIndex + 1) % state.frames.length;
+                    renderPreviewFrame();
+                }, intervalMs);
+            }
+
+            function stopPreview() {
+                state.isPlaying = false;
+                if (state.previewTimer) {
+                    clearInterval(state.previewTimer);
+                    state.previewTimer = null;
+                }
+                els.playIcon.classList.remove('hidden');
+                els.pauseIcon.classList.add('hidden');
+            }
+
+            function togglePreview() {
+                if (state.isPlaying) {
+                    stopPreview();
+                } else {
+                    startPreview();
+                }
+            }
+
+            // UI全体更新
+            function updateUI() {
+                renderTimeline();
+                updateOnionSkin();
+                if (state.mode === 'preview') {
+                    renderPreviewFrame();
+                }
+            }
+
+            // GIF生成処理（非同期でプログレス更新）
+            async function exportGif() {
+                if (state.frames.length === 0) return;
+
+                // モーダル表示
+                els.gifModal.classList.remove('hidden');
+                els.gifProgressArea.classList.remove('hidden');
+                els.gifResultArea.classList.add('hidden');
+                els.gifProgressBar.style.width = '0%';
+                els.gifProgressText.textContent = 'GIFを生成中... 0%';
+
+                if (state.gifObjectUrl) {
+                    URL.revokeObjectURL(state.gifObjectUrl);
+                    state.gifObjectUrl = null;
+                }
+
+                try {
+                    // 最初のフレームを基準サイズにする
+                    const baseW = state.frames[0].width;
+                    const baseH = state.frames[0].height;
+                    const delayCs = 100 / state.fps; // 1/100秒単位
+
+                    const encoder = new PureGifEncoder(baseW, baseH);
+                    encoder.start();
+
+                    const canvas = els.captureCanvas;
+                    canvas.width = baseW;
+                    canvas.height = baseH;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+                    const total = state.frames.length;
+
+                    for (let i = 0; i < total; i++) {
+                        // UIスレッドに制御を戻してプログレスを描画させる
+                        await new Promise(r => setTimeout(r, 10));
+
+                        const img = await new Promise((resolve, reject) => {
+                            const im = new Image();
+                            im.onload = () => resolve(im);
+                            im.onerror = reject;
+                            im.src = state.frames[i].dataUrl;
+                        });
+
+                        // 背景を黒で塗りつぶしてアスペクト比を維持しながら中央描画
+                        ctx.fillStyle = '#000000';
+                        ctx.fillRect(0, 0, baseW, baseH);
+                        const scale = Math.min(baseW / img.width, baseH / img.height);
+                        const dw = img.width * scale;
+                        const dh = img.height * scale;
+                        ctx.drawImage(img, (baseW - dw) / 2, (baseH - dh) / 2, dw, dh);
+
+                        const imageData = ctx.getImageData(0, 0, baseW, baseH);
+                        encoder.addFrame(imageData.data, delayCs);
+
+                        const pct = Math.round(((i + 1) / total) * 100);
+                        els.gifProgressBar.style.width = `${pct}%`;
+                        els.gifProgressText.textContent = `GIFを生成中... ${pct}% (${i + 1}/${total}コマ)`;
+                    }
+
+                    const blob = encoder.finish();
+                    const url = URL.createObjectURL(blob);
+                    state.gifObjectUrl = url;
+
+                    // 結果表示
+                    els.gifResultImg.src = url;
+                    els.gifDownloadLink.href = url;
+                    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                    els.gifDownloadLink.download = `stopmotion_${timestamp}.gif`;
+
+                    els.gifInfoDim.textContent = `サイズ: ${baseW} × ${baseH}px (${state.fps} FPS)`;
+                    const sizeKB = (blob.size / 1024).toFixed(1);
+                    els.gifInfoSize.textContent = `容量: ${sizeKB > 1024 ? (sizeKB / 1024).toFixed(2) + ' MB' : sizeKB + ' KB'}`;
+
+                    els.gifProgressArea.classList.add('hidden');
+                    els.gifResultArea.classList.remove('hidden');
+                } catch (err) {
+                    console.error('GIF export error:', err);
+                    els.gifModal.classList.add('hidden');
+                    showToast('GIFの生成中にエラーが発生しました');
+                }
+            }
+
+            /**
+             * =========================================================================
+             * イベントリスナー登録
+             * =========================================================================
+             */
+            els.resolutionSelect.addEventListener('change', (e) => {
+                state.targetWidth = parseInt(e.target.value, 10);
+                showToast(`撮影横幅を ${state.targetWidth}px に設定しました`);
+            });
+
+            els.modeCameraBtn.addEventListener('click', () => setMode('camera'));
+            els.modePreviewBtn.addEventListener('click', () => setMode('preview'));
+
+            els.shutterBtn.addEventListener('click', captureFromCamera);
+            els.playPauseBtn.addEventListener('click', togglePreview);
+
+            els.retryCameraBtn.addEventListener('click', startCamera);
+            els.switchCameraBtn.addEventListener('click', () => {
+                state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+                startCamera();
+                showToast(state.facingMode === 'environment' ? '外カメラに切り替えました' : '内カメラに切り替えました');
+            });
+
+            els.uploadImgBtn.addEventListener('click', () => els.imageFileInput.click());
+            els.fallbackUploadBtn.addEventListener('click', () => els.imageFileInput.click());
+            els.imageFileInput.addEventListener('change', (e) => handleImageUpload(e.target.files));
+
+            // オニオンスキン設定
+            els.onionToggle.addEventListener('change', (e) => {
+                state.onionEnabled = e.target.checked;
+                updateOnionSkin();
+            });
+            els.onionOpacity.addEventListener('input', (e) => {
+                state.onionOpacity = parseInt(e.target.value, 10);
+                els.onionOpacityVal.textContent = `${state.onionOpacity}%`;
+                updateOnionSkin();
+            });
+
+            // FPS設定
+            els.fpsSlider.addEventListener('input', (e) => {
+                state.fps = parseInt(e.target.value, 10);
+                els.fpsValue.textContent = state.fps;
+                if (state.isPlaying) {
+                    startPreview(); // 新しいFPSで即座に反映
+                }
+            });
+
+            // 全削除モーダル
+            els.clearAllBtn.addEventListener('click', () => {
+                els.confirmClearModal.classList.remove('hidden');
+            });
+            els.cancelClearBtn.addEventListener('click', () => {
+                els.confirmClearModal.classList.add('hidden');
+            });
+            els.confirmClearBtn.addEventListener('click', () => {
+                state.frames = [];
+                state.previewIndex = 0;
+                stopPreview();
+                updateUI();
+                els.confirmClearModal.classList.add('hidden');
+                showToast('すべてのコマを削除しました');
+            });
+
+            // GIF書き出しモーダル
+            els.exportGifBtn.addEventListener('click', exportGif);
+            els.closeGifModalBtn.addEventListener('click', () => {
+                els.gifModal.classList.add('hidden');
+            });
+
+            // キーボードショートカット（スペースキーで撮影 / 再生切替）
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !e.repeat) {
+                    // モーダル表示中や入力要素フォーカス時は無視
+                    if (!els.gifModal.classList.contains('hidden') || !els.confirmClearModal.classList.contains('hidden')) return;
+                    if (['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement.tagName)) return;
+
+                    e.preventDefault();
+                    if (state.mode === 'camera') {
+                        captureFromCamera();
+                    } else {
+                        togglePreview();
+                    }
+                }
+            });
+
+            // 初期化
+            updateUI();
+            startCamera();
+        })();
+    </script>
+</body>
+</html>
